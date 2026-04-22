@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VAULT — Password Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+    :root {
+      --bg:       #f5f3ef;
+      --bg2:      #edeae4;
+      --white:    #ffffff;
+      --border:   #ddd9d0;
+      --border2:  #c8c3b8;
+      --ink:      #1a1816;
+      --ink2:     #3d3a35;
+      --muted:    #9a948a;
+      --accent:   #3d6b5e;
+      --accent2:  #2d5045;
+      --accent-lt:#e8f0ee;
+      --red:      #c0392b;
+      --yellow:   #c87f0a;
+      --blue:     #2c5f8a;
+      --serif:    'Fraunces', serif;
+      --sans:     'Plus Jakarta Sans', sans-serif;
+      --radius:   12px;
+      --shadow:   0 2px 16px rgba(0,0,0,.07), 0 1px 4px rgba(0,0,0,.05);
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    /* soft background blobs */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 55% 45% at 15% 20%, rgba(61,107,94,.08) 0%, transparent 60%),
+        radial-gradient(ellipse 45% 40% at 85% 80%, rgba(44,95,138,.07) 0%, transparent 55%),
+        radial-gradient(ellipse 40% 35% at 70% 10%, rgba(200,127,10,.06) 0%, transparent 50%);
+    }
+
+    .container {
+      position: relative; z-index: 1;
+      width: min(500px, 100%);
+    }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 28px; }
+
+    .header-icon {
+      width: 52px; height: 52px;
+      background: var(--accent); border-radius: 14px;
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 20px rgba(61,107,94,.25);
+    }
+    .header-icon svg { width: 24px; height: 24px; fill: #fff; }
+
+    .header h1 {
+      font-family: var(--serif);
+      font-size: clamp(2rem, 7vw, 2.8rem);
+      font-weight: 300;
+      color: var(--ink);
+      letter-spacing: -.01em;
+      line-height: 1;
+    }
+    .header h1 em { font-style: italic; color: var(--accent); }
+    .header p { margin-top: 8px; font-size: .8rem; color: var(--muted); font-weight: 400; letter-spacing: .02em; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    /* ── Password Display ── */
+    .pw-display {
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 56px 18px 18px;
+      min-height: 72px;
+      display: flex; align-items: center;
+      position: relative;
+      margin-bottom: 10px;
+      transition: border-color .2s;
+    }
+    .pw-display:focus-within { border-color: var(--accent); }
+
+    #pw-output {
+      font-family: 'Courier New', monospace;
+      font-size: clamp(.9rem, 2.5vw, 1.1rem);
+      color: var(--ink);
+      word-break: break-all;
+      flex: 1;
+      line-height: 1.6;
+      letter-spacing: .06em;
+      transition: opacity .15s;
+    }
+    #pw-output.scrambling { opacity: .4; }
+    .placeholder { color: var(--muted); font-family: var(--sans); font-size: .85rem; letter-spacing: 0; font-style: italic; }
+
+    .copy-btn {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      width: 36px; height: 36px; border-radius: 8px;
+      background: var(--white); border: 1px solid var(--border);
+      color: var(--muted); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .2s;
+    }
+    .copy-btn:hover { background: var(--accent-lt); border-color: var(--accent); color: var(--accent); }
+    .copy-btn.copied { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .copy-btn svg { width: 15px; height: 15px; fill: currentColor; }
+
+    /* ── Strength ── */
+    .strength-row { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; }
+    .strength-label { font-size: .65rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; width: 56px; }
+    .strength-segs { display: flex; gap: 4px; flex: 1; }
+    .seg { flex: 1; height: 4px; border-radius: 2px; background: var(--border); transition: background .3s; }
+    .strength-word { font-size: .65rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; width: 54px; text-align: right; }
+
+    /* ── Section label ── */
+    .sec-label {
+      font-size: .68rem; font-weight: 600; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 10px; display: flex; justify-content: space-between; align-items: baseline;
+    }
+    .sec-label span { color: var(--ink); font-size: .95rem; font-weight: 600; letter-spacing: 0; text-transform: none; font-family: var(--serif); }
+
+    /* ── Slider ── */
+    input[type=range] {
+      -webkit-appearance: none; width: 100%; height: 4px;
+      background: var(--border2); border-radius: 2px;
+      margin-bottom: 22px; cursor: pointer;
+      background-image: linear-gradient(var(--accent), var(--accent));
+      background-size: 40% 100%;
+      background-repeat: no-repeat;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px;
+      border-radius: 50%; background: var(--white);
+      border: 2px solid var(--accent);
+      box-shadow: 0 1px 6px rgba(61,107,94,.3);
+      transition: transform .15s, box-shadow .15s;
+    }
+    input[type=range]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 2px 12px rgba(61,107,94,.4);
+    }
+
+    /* ── Toggles ── */
+    .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 22px; }
+
+    .toggle-item {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg); border: 1.5px solid var(--border);
+      border-radius: 10px; padding: 12px 14px;
+      cursor: pointer; user-select: none;
+      transition: all .2s;
+    }
+    .toggle-item:hover { border-color: var(--border2); background: var(--bg2); }
+    .toggle-item.on { border-color: var(--accent); background: var(--accent-lt); }
+
+    .t-icon {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: var(--border); display: flex; align-items: center; justify-content: center;
+      font-size: .75rem; font-weight: 700; color: var(--muted);
+      transition: background .2s, color .2s;
+      flex-shrink: 0;
+    }
+    .toggle-item.on .t-icon { background: var(--accent); color: #fff; }
+
+    .t-text { flex: 1; }
+    .t-text strong { display: block; font-size: .72rem; font-weight: 600; color: var(--ink2); }
+    .t-text small { font-size: .6rem; color: var(--muted); }
+
+    .t-check {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 1.5px solid var(--border2);
+      display: flex; align-items: center; justify-content: center;
+      transition: all .2s; flex-shrink: 0;
+    }
+    .toggle-item.on .t-check { background: var(--accent); border-color: var(--accent); }
+    .toggle-item.on .t-check::after { content: ''; display: block; width: 5px; height: 5px; background: #fff; border-radius: 50%; }
+
+    /* ── Generate ── */
+    .gen-btn {
+      width: 100%; padding: 15px;
+      background: var(--accent);
+      border: none; border-radius: 10px;
+      color: #fff; font-family: var(--sans);
+      font-size: .85rem; font-weight: 700;
+      letter-spacing: .06em; text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(61,107,94,.3);
+      transition: background .2s, transform .15s, box-shadow .2s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .gen-btn:hover { background: var(--accent2); box-shadow: 0 6px 20px rgba(61,107,94,.35); }
+    .gen-btn:active { transform: scale(.98); }
+    .gen-btn svg { width: 16px; height: 16px; fill: #fff; }
+
+    /* ── History ── */
+    .history-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 20px 0 10px;
+    }
+    .history-header span { font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .clear-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-family: var(--sans); font-size: .68rem; font-weight: 500; transition: color .2s; }
+    .clear-btn:hover { color: var(--red); }
+
+    .history-list { display: flex; flex-direction: column; gap: 5px; max-height: 130px; overflow-y: auto; }
+    .history-list::-webkit-scrollbar { width: 3px; }
+    .history-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    .history-item {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px;
+      cursor: pointer; transition: all .15s;
+    }
+    .history-item:hover { border-color: var(--accent); background: var(--accent-lt); }
+    .history-item .hw { font-family: 'Courier New', monospace; font-size: .78rem; color: var(--ink2); flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; letter-spacing: .04em; }
+    .history-item .hlen { font-size: .62rem; color: var(--muted); font-weight: 600; white-space: nowrap; background: var(--bg2); padding: 2px 7px; border-radius: 20px; }
+
+    .empty-history { font-size: .78rem; color: var(--muted); text-align: center; padding: 18px 0; font-style: italic; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(70px);
+      background: var(--ink); color: #fff;
+      font-family: var(--sans); font-size: .75rem; font-weight: 600;
+      letter-spacing: .08em; padding: 12px 22px; border-radius: 100px;
+      transition: transform .3s cubic-bezier(.34,1.56,.64,1);
+      z-index: 100; pointer-events: none;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .toast::before { content: '✓'; display: inline-block; width: 18px; height: 18px; background: var(--accent); border-radius: 50%; font-size: .65rem; display: flex; align-items: center; justify-content: center; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="header-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4a3 3 0 013 3 3 3 0 01-3 3 3 3 0 01-3-3 3 3 0 013-3zm0 14c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08A7.24 7.24 0 0112 19z"/></svg>
+    </div>
+    <h1>Password <em>Vault</em></h1>
+    <p>Generate strong, secure passwords instantly</p>
+  </div>
+
+  <div class="card">
+    <!-- Output -->
+    <div class="pw-display">
+      <span id="pw-output"><span class="placeholder">Your password will appear here…</span></span>
+      <button class="copy-btn" id="copyBtn" onclick="copyPassword()" title="Copy password">
+        <svg id="copyIcon" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      </button>
+    </div>
+
+    <!-- Strength -->
+    <div class="strength-row">
+      <span class="strength-label">Strength</span>
+      <div class="strength-segs">
+        <div class="seg" id="s1"></div>
+        <div class="seg" id="s2"></div>
+        <div class="seg" id="s3"></div>
+        <div class="seg" id="s4"></div>
+      </div>
+      <span class="strength-word" id="strengthWord">—</span>
+    </div>
+
+    <!-- Length -->
+    <div class="sec-label">Password Length <span id="lenDisplay">16</span></div>
+    <input type="range" id="lengthSlider" min="6" max="64" value="16"
+      oninput="updateSlider(this)"/>
+
+    <!-- Options -->
+    <div class="sec-label" style="margin-bottom:12px;">Include Characters</div>
+    <div class="toggles">
+      <div class="toggle-item on" id="t-upper" onclick="toggleOpt(this)">
+        <div class="t-icon">AB</div>
+        <div class="t-text"><strong>Uppercase</strong><small>A – Z</small></div>
+        <div class="t-check"></div>
+      </div>
+      <div class="toggle-item on" id="t-lower" onclick="toggleOpt(this)">
+        <div class="t-icon">ab</div>
+        <div class="t-text"><strong>Lowercase</strong><small>a – z</small></div>
+        <div class="t-check"></div>
+      </div>
+      <div class="toggle-item on" id="t-nums" onclick="toggleOpt(this)">
+        <div class="t-icon">09</div>
+        <div class="t-text"><strong>Numbers</strong><small>0 – 9</small></div>
+        <div class="t-check"></div>
+      </div>
+      <div class="toggle-item on" id="t-syms" onclick="toggleOpt(this)">
+        <div class="t-icon">!@</div>
+        <div class="t-text"><strong>Symbols</strong><small>!@#$%^&*</small></div>
+        <div class="t-check"></div>
+      </div>
+    </div>
+
+    <button class="gen-btn" onclick="generate()">
+      <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      Generate Password
+    </button>
+
+    <!-- History -->
+    <div class="history-header">
+      <span>Recent</span>
+      <button class="clear-btn" onclick="clearHistory()">Clear all</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="empty-history">No passwords generated yet</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Password copied to clipboard</div>
+
+<script>
+  const UPPER='ABCDEFGHIJKLMNOPQRSTUVWXYZ', LOWER='abcdefghijklmnopqrstuvwxyz';
+  const NUMS='0123456789', SYMS='!@#$%^&*()_+-=[]{}|;:,.<>?';
+  let history=[], currentPw='';
+
+  function updateSlider(el){
+    const pct=(el.value-el.min)/(el.max-el.min)*100;
+    el.style.backgroundSize=pct+'% 100%';
+    document.getElementById('lenDisplay').textContent=el.value;
+  }
+
+  function toggleOpt(el){
+    const ons=document.querySelectorAll('.toggle-item.on');
+    if(el.classList.contains('on')&&ons.length===1) return;
+    el.classList.toggle('on');
+  }
+
+  function getCharset(){
+    let cs='';
+    if(document.getElementById('t-upper').classList.contains('on')) cs+=UPPER;
+    if(document.getElementById('t-lower').classList.contains('on')) cs+=LOWER;
+    if(document.getElementById('t-nums').classList.contains('on'))  cs+=NUMS;
+    if(document.getElementById('t-syms').classList.contains('on'))  cs+=SYMS;
+    return cs;
+  }
+
+  function rnd(s){ const a=new Uint32Array(1); crypto.getRandomValues(a); return s[a[0]%s.length]; }
+
+  function buildPw(len){
+    const cs=getCharset(); let pw='';
+    if(document.getElementById('t-upper').classList.contains('on')) pw+=rnd(UPPER);
+    if(document.getElementById('t-lower').classList.contains('on')) pw+=rnd(LOWER);
+    if(document.getElementById('t-nums').classList.contains('on'))  pw+=rnd(NUMS);
+    if(document.getElementById('t-syms').classList.contains('on'))  pw+=rnd(SYMS);
+    while(pw.length<len) pw+=rnd(cs);
+    return pw.split('').sort(()=>(crypto.getRandomValues(new Uint32Array(1))[0]&1)?1:-1).join('');
+  }
+
+  function updateStrength(pw){
+    let score=0;
+    if(pw.length>=8) score++; if(pw.length>=12) score++;
+    if(/[A-Z]/.test(pw)&&/[a-z]/.test(pw)) score++;
+    if(/[0-9]/.test(pw)&&/[^A-Za-z0-9]/.test(pw)) score++;
+    const colors=['#e74c3c','#e67e22','#3498db','#3d6b5e'];
+    const labels=['Weak','Fair','Good','Strong'];
+    const segs=['s1','s2','s3','s4'];
+    segs.forEach((id,i)=>{
+      document.getElementById(id).style.background=i<=score?colors[score]:'var(--border)';
+    });
+    const w=document.getElementById('strengthWord');
+    w.textContent=labels[score]; w.style.color=colors[score];
+  }
+
+  function scramble(finalPw){
+    const el=document.getElementById('pw-output');
+    const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$';
+    let iter=0; el.classList.add('scrambling');
+    const iv=setInterval(()=>{
+      iter++;
+      const rev=Math.floor((iter/12)*finalPw.length);
+      let d=finalPw.slice(0,rev);
+      for(let i=rev;i<finalPw.length;i++) d+=chars[Math.floor(Math.random()*chars.length)];
+      el.textContent=d;
+      if(iter>=12){ clearInterval(iv); el.textContent=finalPw; el.classList.remove('scrambling'); updateStrength(finalPw); }
+    },45);
+  }
+
+  function generate(){
+    const len=parseInt(document.getElementById('lengthSlider').value);
+    const pw=buildPw(len); currentPw=pw;
+    scramble(pw);
+    history.unshift(pw); if(history.length>6) history.pop(); renderHistory();
+    const btn=document.getElementById('copyBtn');
+    btn.classList.remove('copied');
+    btn.innerHTML='<svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>';
+  }
+
+  function renderHistory(){
+    const list=document.getElementById('historyList');
+    if(!history.length){ list.innerHTML='<div class="empty-history">No passwords generated yet</div>'; return; }
+    list.innerHTML=history.map(p=>`
+      <div class="history-item" onclick="loadPw('${p}')">
+        <span class="hw">${p}</span>
+        <span class="hlen">${p.length} chars</span>
+      </div>`).join('');
+  }
+
+  function loadPw(pw){
+    currentPw=pw;
+    document.getElementById('pw-output').textContent=pw;
+    updateStrength(pw);
+  }
+
+  function copyPassword(){
+    if(!currentPw) return;
+    navigator.clipboard.writeText(currentPw).then(()=>{
+      const btn=document.getElementById('copyBtn');
+      btn.classList.add('copied');
+      btn.innerHTML='<svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+      const t=document.getElementById('toast'); t.classList.add('show');
+      setTimeout(()=>t.classList.remove('show'),2200);
+    });
+  }
+
+  function clearHistory(){ history=[]; renderHistory(); }
+</script>
+</body>
+</html>
